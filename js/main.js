@@ -42,18 +42,22 @@
     reveals.forEach((el) => el.classList.add("in"));
   }
 
-  // Bubbles: the deeper you scroll, the more rise up the right side
+  // Bubbles: a stream up the right side that grows with depth,
+  // plus a little trail that follows the mouse cursor
   const canvas = document.querySelector(".bubbles");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (canvas && canvas.getContext && !calm) {
     const ctx = canvas.getContext("2d");
     const bubbles = [];
-    let W = 0, H = 0, dpr = 1, last = performance.now(), spawnClock = 0;
+    const mouse = window.matchMedia("(pointer: fine)").matches;
+    let W = 0, H = 0, strip = 0, last = performance.now(), spawnClock = 0;
+    let px = null, py = null, trail = 0;
 
     const size = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = canvas.clientWidth;
       H = canvas.clientHeight;
+      strip = Math.min(220, Math.max(70, W * 0.14));
       canvas.width = W * dpr;
       canvas.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -67,19 +71,35 @@
       return max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
     };
 
-    const spawn = (d) => {
+    const add = (x, y, r, speed, life) =>
+      bubbles.push({ x, y, r, speed, life, age: 0, phase: Math.random() * 6.3, sway: 3 + Math.random() * 9 });
+
+    // Right-side stream
+    const spawnSide = (d) => {
       const r = 2 + Math.random() * (4 + d * 9);
-      bubbles.push({
-        x: W * (0.15 + Math.random() * 0.75),
-        y: H + r + Math.random() * 40,
-        r,
-        speed: 28 + Math.random() * 40 + r * 2.5,
-        phase: Math.random() * Math.PI * 2,
-        sway: 4 + Math.random() * 10,
-      });
+      add(W - strip * (0.1 + Math.random() * 0.75), H + r + Math.random() * 40, r, 28 + Math.random() * 40 + r * 2.5, Infinity);
     };
 
-    const draw = (b, x) => {
+    // Cursor trail: a few bubbles for every bit of distance the mouse travels
+    if (mouse) {
+      window.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        if (px !== null) {
+          trail += Math.hypot(e.clientX - px, e.clientY - py);
+          while (trail > 22 && bubbles.length < 400) {
+            trail -= 22;
+            const r = 2 + Math.random() * 6;
+            add(e.clientX + (Math.random() - 0.5) * 14, e.clientY + (Math.random() - 0.5) * 14, r, 30 + Math.random() * 45, 1.2 + Math.random() * 1.3);
+          }
+        }
+        px = e.clientX;
+        py = e.clientY;
+      });
+      document.addEventListener("pointerleave", () => { px = py = null; });
+    }
+
+    const draw = (b, x, alpha) => {
+      ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(x, b.y, b.r, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
@@ -98,19 +118,22 @@
       last = now;
       const d = depth();
 
-      // bubbles per second grows with depth: a trickle near the top, a stream at the bottom
-      const rate = 0.6 + d * d * 14;
-      spawnClock += dt * rate;
-      while (spawnClock >= 1) { spawn(d); spawnClock -= 1; }
+      // side bubbles per second: a trickle near the top, a stream at the bottom
+      spawnClock += dt * (0.6 + d * d * 14);
+      while (spawnClock >= 1) { spawnSide(d); spawnClock -= 1; }
 
       ctx.clearRect(0, 0, W, H);
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i];
+        b.age += dt;
         b.y -= b.speed * dt;
         b.phase += dt * 2;
-        if (b.y < -b.r * 2) { bubbles.splice(i, 1); continue; }
-        draw(b, b.x + Math.sin(b.phase) * b.sway);
+        if (b.y < -b.r * 2 || b.age > b.life) { bubbles.splice(i, 1); continue; }
+        // trail bubbles pop in quickly and fade out at the end of their life
+        const alpha = b.life === Infinity ? 1 : Math.min(1, b.age * 8, (b.life - b.age) * 2);
+        draw(b, b.x + Math.sin(b.phase) * b.sway, alpha);
       }
+      ctx.globalAlpha = 1;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

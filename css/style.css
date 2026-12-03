@@ -220,10 +220,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-
   font-size: 14px; color: rgba(251, 248, 243, 0.65);
 }
 
-/* Bubbles: rise along the right edge, more the deeper you scroll */
+/* Bubbles: rise along the right edge (more the deeper you scroll) and trail the cursor */
 .bubbles {
-  position: fixed; top: 0; right: 0; z-index: 15;
-  width: clamp(70px, 14vw, 220px); height: 100vh;
+  position: fixed; inset: 0; z-index: 15;
+  width: 100vw; height: 100vh;
   pointer-events: none;
 }
 
