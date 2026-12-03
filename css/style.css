@@ -220,6 +220,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-
   font-size: 14px; color: rgba(251, 248, 243, 0.65);
 }
 
+/* Bubbles: rise along the right edge, more the deeper you scroll */
+.bubbles {
+  position: fixed; top: 0; right: 0; z-index: 15;
+  width: clamp(70px, 14vw, 220px); height: 100vh;
+  pointer-events: none;
+}
+
 /* Motion */
 .js .reveal { opacity: 0; transform: translateY(16px); transition: opacity .7s ease, transform .7s ease; }
 .js .reveal.in { opacity: 1; transform: none; }
@@ -227,4 +234,5 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-
   html { scroll-behavior: auto; }
   * { transition: none !important; }
   .js .reveal { opacity: 1; transform: none; }
+  .bubbles { display: none; }
 }
